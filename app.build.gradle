@@ -1,0 +1,81 @@
+// The workflow moves this file to app/build.gradle
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.nodemax.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.grabix.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        buildConfigField 'String', 'SERVER', '"' + (System.getenv('NM_SERVER') ?: 'https://nodemax.dealdecoderz.in') + '"'
+        // the Grabix website shown in the app; the only site the main screen will open
+        buildConfigField 'String', 'GRABIX_URL', '"' + (System.getenv('GRABIX_URL') ?: 'https://grabix.dealdecoderz.in') + '"'
+        // true in this app: it is Grabix (node runs in the background, self-update off)
+        buildConfigField 'boolean', 'GRABIX', 'true'
+        // true only in the automatic emulator test: allows http and addresses on the test machine
+        buildConfigField 'boolean', 'TEST', System.getenv('NM_TEST') == '1' ? 'true' : 'false'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // direct = the APK people download from the website (can update itself); play = the Google Play bundle
+    // (Play rules: no self-updating and no permission to install other apps)
+    flavorDimensions 'dist'
+    productFlavors {
+        direct {
+            dimension 'dist'
+            buildConfigField 'boolean', 'PLAY', 'false'
+        }
+        play {
+            dimension 'dist'
+            buildConfigField 'boolean', 'PLAY', 'true'
+        }
+    }
+
+    signingConfigs {
+        release {
+            // one fixed signing key: phones and Play Protect trust an app that is always signed the same way
+            storeFile file(System.getenv('KS_FILE') ?: 'nodemax.jks')
+            storePassword System.getenv('KS_PASS') ?: ''
+            keyAlias 'nodemax'
+            keyPassword System.getenv('KS_PASS') ?: ''
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable = false
+        }
+        release {
+            // not debuggable: nobody can read the sign-in token out of the app with adb
+            debuggable = false
+            minifyEnabled false  // obfuscated code is a common reason for scanners to flag an app
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+}
+
+dependencies {
+    // push notifications; the Firebase project settings come from the server at run time
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24')
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+    // lets the person pick this phone's own SIM number with one tap; needs no permission
+    implementation 'com.google.android.gms:play-services-auth:21.4.0'
+}
