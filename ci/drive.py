@@ -114,7 +114,7 @@ async def main():
     await th(sh,"root"); await asyncio.sleep(3); await th(sh,"wait-for-device"); await th(sh,"reverse","tcp:8081","tcp:8081")
     print(await th(sh,"install","-g","v1.apk")); await th(s,"svc power stayon true"); await asyncio.sleep(25)
     await th(s,f"am start -n {APP}"); await asyncio.sleep(8); await th(shot,"1-first")
-    print("battery question:",await th(lambda:tap("Allow","ALLOW",tries=4))); await asyncio.sleep(3)
+    print("battery question:",await th(lambda:tap("Allow","ALLOW",tries=4))); await asyncio.sleep(3); await th(s,f"am start -n {APP}"); await asyncio.sleep(3)      # the emulator's own launcher may have hung
     ok("website shows",await th(has,"VERSION ONE")); await th(shot,"2-site")
     uid=next((u.split("u=")[1] for u,_ in SITE["hits"] if u.startswith("/uid")),""); ok("website gets the phone id",bool(re.fullmatch("[a-f0-9]{32}",uid)),uid)
     ok("website can see it is the app",any(a for _,a in SITE["hits"])); ok("nothing opens by itself",not any("BANK" in u for u,_ in SITE["hits"]))

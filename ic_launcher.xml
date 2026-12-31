@@ -4,11 +4,9 @@
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <path android:fillColor="#0A1B25" android:pathData="M116,0H396A116,116 0 0 1 512,116V396A116,116 0 0 1 396,512H116A116,116 0 0 1 0,396V116A116,116 0 0 1 116,0Z" />
-    <path android:pathData="M148,372V140L364,372V140" android:strokeColor="#4FD8D8" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:fillColor="#06131B" android:strokeColor="#7FF0C8" android:strokeWidth="16" android:pathData="M118,372a30,30 0 1,0 60,0a30,30 0 1,0 -60,0Z" />
-    <path android:fillColor="#06131B" android:strokeColor="#7FF0C8" android:strokeWidth="16" android:pathData="M118,140a30,30 0 1,0 60,0a30,30 0 1,0 -60,0Z" />
-    <path android:fillColor="#06131B" android:strokeColor="#7FF0C8" android:strokeWidth="16" android:pathData="M334,372a30,30 0 1,0 60,0a30,30 0 1,0 -60,0Z" />
-    <path android:fillColor="#7FF0C8" android:pathData="M330,140a34,34 0 1,0 68,0a34,34 0 1,0 -68,0Z" />
-    <path android:pathData="M410,98a78,78 0 0 1 0,84M438,74a114,114 0 0 1 0,132" android:strokeColor="#4B9C86" android:strokeWidth="14" android:strokeLineCap="round" />
+    <path android:fillColor="#14202B" android:pathData="M116,0H396A116,116 0 0 1 512,116V396A116,116 0 0 1 396,512H116A116,116 0 0 1 0,396V116A116,116 0 0 1 116,0Z" />
+    <group android:scaleX="0.4535" android:scaleY="0.4535" android:translateX="78.6" android:translateY="418.6">
+        <path android:fillColor="#FFFFFF" android:pathData="M331 14Q250 14 185 -23Q120 -60 82.5 -134.5Q45 -209 45 -322Q45 -405 66.5 -470Q88 -535 131 -580.5Q174 -626 236.5 -650Q299 -674 381 -674Q443 -674 493.5 -660Q544 -646 581 -620Q618 -594 638.5 -558Q659 -522 660 -477L508 -430Q507 -467 489 -492Q471 -517 441 -530.5Q411 -544 374 -544Q322 -544 286.5 -520.5Q251 -497 232.5 -449Q214 -401 214 -329Q214 -275 224.5 -234.5Q235 -194 256 -167Q277 -140 307.5 -126.5Q338 -113 380 -113Q422 -113 452.5 -126Q483 -139 501 -166Q519 -193 520 -235H403V-349H680V-221V0H570L568 -165H548Q531 -107 504 -67Q477 -27 435 -6.5Q393 14 331 14Z" />
+    </group>
+    <path android:fillColor="#F5C518" android:pathData="M356,118a42,42 0 1,0 84,0a42,42 0 1,0 -84,0Z" />
 </vector>
