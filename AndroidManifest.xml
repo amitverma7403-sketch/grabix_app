@@ -22,6 +22,9 @@
     <!-- lets the direct-download copy install its own updates (the person still taps Install) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Android 9 and older only: save bills and Excel files in Downloads -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <application
         android:name=".App"
         android:allowBackup="false"

@@ -3,7 +3,6 @@ package com.nodemax.app;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -43,6 +42,8 @@ public class PaymentActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(WebActivity.BAR);
+        WebActivity.fitScreen(this, root);
         root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout bar = new LinearLayout(this);
@@ -93,11 +94,7 @@ public class PaymentActivity extends Activity {
                 if ("http".equals(sc) || "https".equals(sc)) {
                     return false;                 // let the payment flow move between Flipkart and the bank
                 }
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (Throwable e) {
-                    Toast.makeText(PaymentActivity.this, "No app found to open this.", Toast.LENGTH_SHORT).show();
-                }
+                WebActivity.openApp(PaymentActivity.this, u);
                 return true;                      // upi:, tel:, mailto:, intent: ... open the right app
             }
         });

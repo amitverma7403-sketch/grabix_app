@@ -455,7 +455,9 @@ public class MainActivity extends Activity {
         });
         setContentView(scroll);
 
-        if (!sp.getBoolean("agreed", false)) {
+        if (BuildConfig.GRABIX && sp.getString("mtoken", "").length() > 0) {
+            showHome();  // opened from the sharing notice: go straight to the status and Disconnect
+        } else if (!sp.getBoolean("agreed", false)) {
             showIntro();
         } else if (!sp.getBoolean("perm_done", false)) {
             showPermissions();

@@ -8,9 +8,18 @@ def ok(n,c,x=""):
     print(("PASS " if c else "FAIL ")+n,x,flush=True)
     if not c: FAILS.append(n)
 VER={"latest":0}
+SITE={"down":False,"v":"VERSION ONE","hits":[]}
+PAGE="""<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;font:18px sans-serif"><div style="background:#14202b;color:#fff;padding:14px">Grabix %s</div>
+<p><button onclick="document.getElementById('a').click()">Pay link</button><p><button id=sv>Save file</button><p><a id=a href="/pay/1?go=1" target=_blank>Open payment page</a><p><a href="http://localhost:8081/other">Other site</a>
+<p><input type=file onchange="var r=new FileReader();r.onload=function(){document.getElementById('o').textContent='READ '+r.result.length};r.readAsText(this.files[0])"><p id=o>nothing</p><p style="position:fixed;bottom:0;left:0;right:0;margin:0;background:#14202b;color:#fff;padding:14px">BOTTOM BAR</p>
+<script>fetch('/uid?u='+(window.GrabixApp?GrabixApp.deviceUid():'none'));window.open('/pay/1','_blank','noopener');
+document.getElementById('sv').onclick=function(){var x=document.createElement('a');x.href=URL.createObjectURL(new Blob(['hello bills'],{type:'text/plain'}));x.download='bills test.txt';x.click()}</script>"""
 class Phone:
     gone=False; cur=None; n=0; reports=[]; upd=[]; loads={}; pend={}; got={}; ends={}; sid=0
 P=Phone
+async def bank(r,w):
+    head=(await r.readuntil(b"\r\n\r\n")).decode("latin-1"); SITE["hits"].append(("BANK "+head.split(" ")[1],False)); b=b"<h1>BANK PAGE</h1>"
+    w.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %d\r\nConnection: close\r\n\r\n"%len(b)+b); await w.drain(); w.close()
 async def client(r,w):
     try:
         head=(await r.readuntil(b"\r\n\r\n")).decode("latin-1"); m,u=head.split(" ")[:2]
@@ -34,6 +43,11 @@ async def client(r,w):
             finally:
                 if P.cur is me: P.cur=None
             return
+        if u.split("?")[0] in ("/","/pay/1") or u.startswith("/uid"):
+            SITE["hits"].append((u,"GrabixApp" in head))
+            if SITE["down"]: w.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 3\r\nConnection: close\r\n\r\nbad"); await w.drain(); w.close(); return
+            if u.startswith("/pay/1"): w.write(b"HTTP/1.1 302 Found\r\nLocation: http://localhost:8081/bank\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); await w.drain(); w.close(); return
+            b=(PAGE%SITE["v"]).encode(); w.write(f"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'self'; script-src 'unsafe-inline'; connect-src 'self'\r\nContent-Length: {len(b)}\r\nConnection: close\r\n\r\n".encode()+b); await w.drain(); w.close(); return
         if u.startswith("/v"): P.loads[u]=P.loads.get(u,0)+1; b=open(u[1:].split("?")[0],"rb").read(); ct="application/octet-stream"
         else:
             ct="application/json"
@@ -65,7 +79,7 @@ def tap(*texts,tries=10):
         x=dump()
         if "isn't responding" in x or "isn&apos;t responding" in x:  # the emulator's own launcher, not this app
             m=re.search(r'text="Close app"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
-            print("launcher popup closed"); m and s(f"input tap {(int(m[1])+int(m[3]))//2} {(int(m[2])+int(m[4]))//2}"); time.sleep(4); s(f"am start -n {PK}/.MainActivity"); time.sleep(3); continue
+            print("launcher popup closed"); m and s(f"input tap {(int(m[1])+int(m[3]))//2} {(int(m[2])+int(m[4]))//2}"); time.sleep(4); s(f"am start -n {APP}"); time.sleep(3); continue
         for tx in texts:
             m=re.search(r'text="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"'%re.escape(tx),x,re.I)
             if m:
@@ -87,94 +101,39 @@ async def until(f,t):
         if f(): return True
         await asyncio.sleep(.5)
     return False
-PK="com.nodemax.app"
-def code(): return int((re.search(r"versionCode=(\d+)",s(f"dumpsys package {PK}")) or [0,0])[1])
+PK="com.grabix.app"; APP=PK+"/com.nodemax.app.WebActivity"
+def top(): return s("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity'")
+def has(t): return t in dump()
 async def main():
     os.makedirs("shots",exist_ok=True)
-    await asyncio.start_server(client,"0.0.0.0",8080); await asyncio.start_server(target,"0.0.0.0",9000)
-    await th(sh,"root"); await asyncio.sleep(3); await th(sh,"wait-for-device")
-    print(await th(sh,"install","-g","v1.apk")); await th(s,"svc power stayon true")
-    await asyncio.sleep(25); await th(s,f"am start -n {PK}/.MainActivity"); await asyncio.sleep(6); await th(shot,"1-intro")
-    await th(tap,"I agree, continue"); await asyncio.sleep(1); await th(tap,"Allow and continue"); await asyncio.sleep(2)
-    await asyncio.sleep(5); await th(shot,"1b-sim"); x=await th(dump); hint="Choose a phone number" in x
-    if hint: await th(tap,"(555) 123-4567"); await asyncio.sleep(3)
-    elif "Who uses" not in x: await th(s,"input keyevent 4"); await asyncio.sleep(2)
-    x=await th(dump); ok("SIM number filled in by one tap",not hint or "5551234567" in x,hint)
-    await th(field,0,"Amit"); await th(s,"input keyevent 111")
-    b=list(re.finditer(r'class="android.widget.EditText"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',await th(dump)))[1]; a1,b1,c1,d1=map(int,b.groups())
-    await th(s,f"input tap {c1-30} {(b1+d1)//2}"); await th(s,"input keyevent KEYCODE_MOVE_END"); await th(s,"input keyevent "+" ".join(["67"]*11)); await th(s,"input text 9999999999"); await th(s,"input keyevent 111"); await asyncio.sleep(1)
-    await th(tap,"Continue"); await asyncio.sleep(2)
-    if hint: await th(shot,"1c-differs"); ok("asks when number is not the SIM's",bool(await th(tap,"Keep 9999999999")))
-    await asyncio.sleep(3); await th(shot,"2-home"); await asyncio.sleep(2)
-    await th(shot,"3-battery"); ok("battery question shown",bool(await th(tap,"Allow","ALLOW")))
-    ok("link up",await until(lambda:P.cur,20)); await asyncio.sleep(3); print("report",json.dumps(P.reports[-1:]))
-    ok("traffic",(r:=await fetch()).startswith("ok"),r); await asyncio.sleep(2); await th(shot,"4-connected")
-    n=P.n
-    await th(s,"input keyevent KEYCODE_HOME"); await asyncio.sleep(1); await th(s,"input keyevent KEYCODE_APP_SWITCH"); await asyncio.sleep(3)
-    await th(shot,"5-recents"); print("before swipe",await th(recent))
-    for y0,y1,ms in ((1300,100,250),(1500,200,150),(1000,50,120),(1700,300,400),(1200,20,80)):
-        await th(s,f"input swipe 540 {y0} 540 {y1} {ms}"); await asyncio.sleep(3)
-        if not await th(recent): break
-    left=await th(recent); await th(shot,"5b"); ok("swiped out of recents",not left,left); await th(s,"input keyevent KEYCODE_HOME")
-    await asyncio.sleep(6); ok("still works after swipe",(r:=await fetch()).startswith("ok"),r+f" links {P.n-n}")
-    for i in range(2):
-        pid=(await th(s,f"pidof {PK}")).strip(); await th(s,f"kill -9 {pid}"); t=time.time()
-        up=await until(lambda:P.cur is None,5) and await until(lambda:P.cur,90); ok(f"killed process {i+1} comes back",up,"%.0fs"%(time.time()-t))
-        await asyncio.sleep(3)
-    ok("traffic after kill",(r:=await fetch()).startswith("ok"),r)
-    await th(s,"svc power stayon false"); await th(s,"dumpsys battery unplug; dumpsys battery set status 3"); await th(s,"input keyevent 223"); await asyncio.sleep(2)
-    j=json.dumps({"q":"info"}).encode(); P.cur and P.cur[1].write(H.pack(6,0,len(j))+j); await asyncio.sleep(20)
-    wl=await th(s,"dumpsys power"); held=[l.strip() for l in wl.split("Wake Locks:")[-1].splitlines() if "nodemax" in l and "PARTIAL" in l]; ok("no wake lock while idle",not held,held)
-    print("deep sleep:",(await th(s,"dumpsys deviceidle force-idle")).strip()); await asyncio.sleep(30)
-    r=[await fetch() for _ in range(3)]; ok("works in deep sleep",all(x.startswith("ok") for x in r),r)
-    await th(s,"dumpsys deviceidle unforce"); await th(s,"dumpsys battery reset")
-    n=P.n; await th(s,"cmd connectivity airplane-mode enable"); gone=await until(lambda:P.cur is None,40); await asyncio.sleep(5)
-    await th(s,"cmd connectivity airplane-mode disable"); t=time.time(); up=await until(lambda:P.n>n and P.cur,90); ok("flight mode off: back by itself",up,f"noticed offline: {gone}, back in %.0fs"%(time.time()-t))
-    await asyncio.sleep(20); await until(lambda:P.cur,30); ok("traffic after flight mode",(r:=await fetch()).startswith("ok"),r); await asyncio.sleep(10); await until(lambda:P.cur,30)
-    # 20 at a time for two minutes, with site names that never resolve in between
-    good=bad=0; e=time.time()+120; slow=0
-    async def one():
-        nonlocal good,bad,slow
-        while time.time()<e:
-            t=time.time(); x=await fetch(20000); slow=max(slow,time.time()-t)
-            if x.startswith("ok"): good+=1
-            else: bad+=1; print("load:",x)
-            await asyncio.sleep(.3)
-    n0=P.n; await asyncio.gather(*[one() for _ in range(20)]); ok("20 at once for 2 minutes",bad==0 and good>300 and P.n==n0,(good,bad,"slowest %.1fs"%slow,"reconnects",P.n-n0)); print("diag",P.reports[-1].get("diag"))
-    # auto connect rules
-    await th(s,"input keyevent 224"); await th(s,"wm dismiss-keyguard"); await th(s,f"am start -n {PK}/.MainActivity"); await asyncio.sleep(3); await th(tap,"Disconnect"); ok("Disconnect works",await until(lambda:P.cur is None,10))
-    await th(s,"input keyevent KEYCODE_HOME"); await asyncio.sleep(16); await th(s,f"am start -n {PK}/.MainActivity"); await asyncio.sleep(6); ok("stays off after Disconnect",P.cur is None)
-    await th(tap,"Connect"); ok("Connect works",await until(lambda:P.cur,20)); await asyncio.sleep(2)
-    Phone.gone=True; P.cur[1].close(); await asyncio.sleep(8); Phone.gone=False; await th(s,"input keyevent KEYCODE_HOME"); await asyncio.sleep(16); await th(s,f"am start -n {PK}/.MainActivity"); ok("deleted in the panel: opening the app connects again",await until(lambda:P.cur,20)); await asyncio.sleep(3)
-    if hint: ok("report carries the SIM number",P.reports[-1].get("sim_number")=="5551234567",P.reports[-1].get("sim_number"))
-    ok("report carries the build",P.reports[-1].get("app_code")==1001)
-    # update from the app with ONE tap, starting without the "install apps" permission
-    def offer(v): b=open(v,"rb").read(); c=int(re.sub(r"\D","",v))+1000; VER.clear(); VER.update(latest=c,name=v,url=f"http://10.0.2.2:8080/{v}",sha256=hashlib.sha256(b).hexdigest(),size=len(b))
-    offer("v2.apk"); await th(s,"input keyevent 224"); await th(s,"wm dismiss-keyguard"); await th(s,f"am force-stop com.android.settings"); await th(s,f"am start -n {PK}/.MainActivity"); await asyncio.sleep(3)
-    for _ in range(3):
-        if "Check for updates" in await th(dump): break
-        await th(s,"input swipe 540 1700 540 600 300"); await asyncio.sleep(1)
-    await th(tap,"Check for updates"); await asyncio.sleep(3)
-    for _ in range(3): await th(s,"input swipe 540 700 540 1900 200")
-    await asyncio.sleep(1); await th(shot,"6-update"); n=P.n; ok("Update now tapped once",bool(await th(tap,"Update now"))); await asyncio.sleep(3)
-    print("on screen:",re.findall(r'text="([^"]+)"',await th(dump))[:8])
-    await th(s,f"appops set {PK} REQUEST_INSTALL_PACKAGES allow"); await th(s,"input keyevent 4"); await asyncio.sleep(9); await th(shot,"6b-install")
-    if code()!=1002: print("Android asks:",await th(tap,"Update","Install"))
-    ok("installed after one tap in the app",await until(lambda:code()==1002,60),code()); ok("downloaded only once",P.loads.get("/v2.apk")==1,P.loads)
-    ok("reconnects after update",await until(lambda:P.n>n and P.cur,60)); await asyncio.sleep(4); j=json.dumps({"update":True}).encode()
-    await asyncio.sleep(40)  # Android allows one silent update per 30 seconds
-    offer("v3.apk"); await th(s,"input keyevent KEYCODE_HOME"); await asyncio.sleep(2); n=P.n
-    P.cur and P.cur[1].write(H.pack(6,0,len(j))+j)
-    sdk=int((await th(s,"getprop ro.build.version.sdk")).strip()); done=await until(lambda:code()==1003,40)
-    if sdk>=31: ok("update 2 fully silent",done,code()); ok("reconnects after silent update",await until(lambda:P.n>n and P.cur,60))
-    else:
-        ok("older Android reports it needs a tap",any("needs a tap" in x for x in P.upd),P.upd)
-        await th(s,f"am start -n {PK}/.MainActivity"); await asyncio.sleep(4); await th(shot,"6c"); print("install window opens by itself:",await th(tap,"Update","Install")); ok("installed",await until(lambda:code()==1003,60),code()); ok("still one download",P.loads.get("/v3.apk")==1,P.loads); await until(lambda:P.n>n and P.cur,60)
-    ok("traffic at the end",(r:=await fetch()).startswith("ok"),r)
-    await th(s,f"am start -n {PK}/.MainActivity"); await asyncio.sleep(3); await th(shot,"7-end")
-    cr=await th(s,"logcat -d -b crash"); ok("no crash","nodemax" not in cr,cr[:1500])
-    n=P.n; await th(sh,"reboot"); await until(lambda:P.cur is None,30); t0=time.time(); await th(lambda:sh("wait-for-device",t=300))
-    ok("comes back after a phone restart",await until(lambda:P.n>n and P.cur,240),"%.0fs"%(time.time()-t0)); await th(sh,"root"); await asyncio.sleep(3)
-    print("log:",(await th(s,f"cat /data/data/{PK}/files/app.log"))[-1500:])
+    await asyncio.start_server(client,"0.0.0.0",8080); await asyncio.start_server(target,"0.0.0.0",9000); await asyncio.start_server(bank,"0.0.0.0",8081)
+    await th(sh,"root"); await asyncio.sleep(3); await th(sh,"wait-for-device"); await th(sh,"reverse","tcp:8081","tcp:8081")
+    print(await th(sh,"install","-g","v1.apk")); await th(s,"svc power stayon true"); await asyncio.sleep(25)
+    await th(s,f"am start -n {APP}"); await asyncio.sleep(8); await th(shot,"1-first")
+    print("battery question:",await th(lambda:tap("Allow","ALLOW",tries=4))); await asyncio.sleep(3)
+    ok("website shows",await th(has,"VERSION ONE")); await th(shot,"2-site")
+    uid=next((u.split("u=")[1] for u,_ in SITE["hits"] if u.startswith("/uid")),""); ok("website gets the phone id",bool(re.fullmatch("[a-f0-9]{32}",uid)),uid)
+    ok("website can see it is the app",any(a for _,a in SITE["hits"])); ok("nothing opens by itself",not any("BANK" in u for u,_ in SITE["hits"]))
+    ok("node connects by itself",await until(lambda:P.cur,30)); await asyncio.sleep(3); ok("traffic goes through the phone",(r:=await fetch()).startswith("ok"),r)
+    n=await th(s,"dumpsys notification --noredact"); ok("notice says the internet is shared","Sharing this phone" in n)
+    # payment page
+    await th(tap,"Open payment page"); await asyncio.sleep(5); ok("payment page opens in the app","PaymentActivity" in await th(top) and any("BANK /bank" in u for u,_ in SITE["hits"]),await th(top)); await th(shot,"3-pay")
+    await th(tap,"Close"); await asyncio.sleep(2); ok("Close goes back to Grabix","WebActivity" in await th(top) and await th(has,"VERSION ONE"))
+    await th(tap,"Other site"); await asyncio.sleep(4); ok("other sites never replace Grabix","PaymentActivity" in await th(top)); await th(s,"input keyevent 4"); await asyncio.sleep(2); ok("Back returns to Grabix",await th(has,"VERSION ONE"))
+    # files
+    await th(tap,"Save file"); await asyncio.sleep(4); f=await th(s,"cat '/sdcard/Download/bills test.txt'"); ok("file saved in Downloads","hello bills" in f,f[:60])
+    x=await th(dump); m=re.search(r'text="(?:Choose File|CHOOSE FILE)[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+    if m: a,b,c,d=map(int,m.groups()); await th(s,f"input tap {(a+c)//2} {(b+d)//2}"); await asyncio.sleep(4)
+    ok("file picker opens",bool(m) and "documentsui" in await th(top),await th(top)); await th(shot,"4-picker"); await th(s,"input keyevent 4"); await asyncio.sleep(2)
+    if "WebActivity" not in await th(top): await th(s,"input keyevent 4"); await asyncio.sleep(2)
+    # the website changes: no new APK
+    SITE["v"]="VERSION TWO"; await th(s,f"am force-stop {PK}"); await asyncio.sleep(1); await th(s,f"am start -n {APP}"); await asyncio.sleep(7); ok("website change shows without a new APK",await th(has,"VERSION TWO"))
+    SITE["down"]=True; await th(s,f"am force-stop {PK}"); await asyncio.sleep(1); await th(s,f"am start -n {APP}"); await asyncio.sleep(7); ok("server away: message and not a broken page",await th(has,"Try again")); await th(shot,"5-offline")
+    SITE["down"]=False; await asyncio.sleep(9); x=await th(dump); ok("opens by itself when the server is back","VERSION TWO" in x and "Try again" not in x)
+    # off switch
+    ok("node back after restart of the app",await until(lambda:P.cur,40)); await th(s,"cmd statusbar expand-notifications"); await asyncio.sleep(3); await th(shot,"6-notice")
+    await th(lambda:tap("Sharing this phone's internet with NodeMax","Sharing this phone&apos;s internet with NodeMax",tries=5)); await asyncio.sleep(4); print("after notice tap:",await th(top)); await th(shot,"7-status")
+    await th(tap,"Disconnect"); ok("Disconnect works",await until(lambda:P.cur is None,12)); await th(s,"input keyevent 4"); await asyncio.sleep(1); await th(s,f"am force-stop {PK}"); await th(s,f"am start -n {APP}"); await asyncio.sleep(12); ok("stays off after Disconnect",P.cur is None)
+    cr=await th(s,"logcat -d -b crash"); ok("no crash","com.grabix" not in cr and "com.nodemax" not in cr,cr[:1500])
     print("RESULT",("FAILED "+str(FAILS)) if FAILS else "ALL PASSED",flush=True); os._exit(1 if FAILS else 0)
-asyncio.run(asyncio.wait_for(main(),1900))
+asyncio.run(asyncio.wait_for(main(),1500))

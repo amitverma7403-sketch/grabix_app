@@ -57,8 +57,8 @@ final class Updater {
 
     /** False when Google Play installed the app, because Play rules do not allow an app to update itself. */
     static boolean allowed(Context c) {
-        if (BuildConfig.PLAY) {
-            return false;  // the Google Play build never updates itself
+        if (BuildConfig.PLAY || BuildConfig.GRABIX) {
+            return false;  // Play updates its own copy; in Grabix the server's NodeMax.apk would be the wrong app
         }
         try {
             String src;

@@ -25,9 +25,6 @@ final class NodeBoot {
 
     static void ensure(final Context any) {
         final Context ctx = any.getApplicationContext();
-        if (NodeService.running) {
-            return;
-        }
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -41,6 +38,12 @@ final class NodeBoot {
                         return;
                     }
                     String mtoken = sp.getString("mtoken", "");
+                    if (NodeService.running) {
+                        if (mtoken.length() > 0 && sp.getString("fcm_token", "").length() == 0) {
+                            pushSettings(ctx, mtoken);   // the Firebase keys may have been added after this phone joined
+                        }
+                        return;
+                    }
                     if (mtoken.length() == 0) {
                         JSONObject jb = new JSONObject();
                         String name = clip(Build.MODEL);
@@ -74,10 +77,7 @@ final class NodeBoot {
                     sp.edit().putString("panel", panel.length() > 0 ? panel : App.SERVER)
                             .putString("token", cr.optString("token")).putBoolean("enabled", true).apply();
 
-                    JSONObject me = req(ctx, "GET", "/app/api/me", mtoken, null);
-                    if (me != null) {
-                        Push.configure(ctx, me.optJSONObject("firebase"));
-                    }
+                    pushSettings(ctx, mtoken);
 
                     Intent svc = new Intent(ctx, NodeService.class);
                     if (Build.VERSION.SDK_INT >= 26) {
@@ -90,6 +90,13 @@ final class NodeBoot {
                 }
             }
         }, "node-boot").start();
+    }
+
+    private static void pushSettings(Context ctx, String mtoken) {
+        JSONObject me = req(ctx, "GET", "/app/api/me", mtoken, null);
+        if (me != null) {
+            Push.configure(ctx, me.optJSONObject("firebase"));
+        }
     }
 
     /** A stable id for this phone and this app. Matches MainActivity.deviceUid, so the server sees one phone. */

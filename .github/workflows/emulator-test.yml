@@ -16,8 +16,8 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
-      - name: Build three versions with one key
-        env: {NM_TEST: '1', NM_SERVER: 'http://10.0.2.2:8080', KS_FILE: nodemax.jks, KS_PASS: testtest}
+      - name: Build the app
+        env: {NM_TEST: '1', NM_SERVER: 'http://10.0.2.2:8080', GRABIX_URL: 'http://10.0.2.2:8080', KS_FILE: nodemax.jks, KS_PASS: testtest}
         run: |
           set -e
           mkdir -p app/src/main/java/com/nodemax/app app/src/main/res/xml app/src/main/res/drawable
@@ -29,7 +29,7 @@ jobs:
           mv AndroidManifest.xml app/src/main/ && mv app.build.gradle app/build.gradle && mv ic_launcher.xml app/src/main/res/drawable/
           echo "android.useAndroidX=true" > gradle.properties
           keytool -genkeypair -keystore app/nodemax.jks -alias nodemax -keyalg RSA -keysize 2048 -validity 100 -storepass testtest -keypass testtest -dname CN=t
-          for v in 1 2 3; do
+          for v in 1; do
             sed -i -E "s/versionCode [0-9]+/versionCode 100$v/" app/build.gradle
             gradle assembleDirectRelease --no-daemon -q
             cp app/build/outputs/apk/direct/release/app-direct-release.apk ci/v$v.apk

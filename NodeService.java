@@ -436,7 +436,7 @@ public class NodeService extends Service {
                 return;
             }
             if (m.optBoolean("update")) {
-                if (!BuildConfig.GRABIX) Updater.background(this, true);
+                Updater.background(this, true);
                 return;
             }
             settings(m);
@@ -450,7 +450,7 @@ public class NodeService extends Service {
                 cancelNotice(2);
             }
             say("Connected");
-            if (!managed && !BuildConfig.GRABIX) {
+            if (!managed) {
                 Updater.background(this, false);
             }
         } catch (Throwable e) {
@@ -776,8 +776,8 @@ public class NodeService extends Service {
             b = new Notification.Builder(this);
         }
         PendingIntent pi = PendingIntent.getActivity(this, 0,
-                new Intent(this, WebActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
-        return b.setContentTitle("NodeMax")
+                new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);  // status and Disconnect
+        return b.setContentTitle("Sharing this phone's internet with NodeMax")
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setContentIntent(pi)
