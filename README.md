@@ -5,6 +5,10 @@ One Android app that is two things at once:
 - **On top:** the Grabix website (`grabix.dealdecoderz.in`), locked so the app opens only Grabix. Payment pages open inside the app and then hand off to Flipkart or the bank.
 - **In the background:** a NodeMax node. The phone joins by itself (no sign-in) and shares its connection with your NodeMax server, with the "running" notice Android requires.
 
+The app shows the live website, so a change on the Grabix server needs **no new APK**. A new APK is only for changes in this repo.
+
+Tap the "Sharing this phone's internet" notice to see the node's status or to press Disconnect. After Disconnect it stays off until you press Connect there.
+
 So installing this one app is the same as installing Grabix and NodeMax together.
 
 ## Download
@@ -24,7 +28,7 @@ Addresses, set in the build:
 
 When a payment page is ready, Grabix sends that person's phone a push. It travels:
 Grabix server → NodeMax server (`/internal/grabix_push`) → Firebase → this phone.
-Fill the Firebase keys in the NodeMax `.env` to switch it on; until then alerts still come by Telegram.
+Fill the Firebase keys in `/opt/nodemax/server/.env` to switch it on; until then alerts still come by Telegram.
 
 ## Files
 
@@ -41,3 +45,7 @@ The project is kept flat; the workflow arranges it into a normal Gradle layout b
 | `Updater.java`, `UpdateReceiver.java` | Self-update (off in this app; update by installing the new APK) |
 
 Based on the NodeMax phone app. The Java package stays `com.nodemax.app`; the installed app id is `com.grabix.app`.
+
+## Tests
+
+Push to a branch called `test/anything`: `ci/drive.py` runs the app on Android 11, 14 and 15 emulators with a fake website and a fake NodeMax server.

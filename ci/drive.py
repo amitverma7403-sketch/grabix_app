@@ -103,7 +103,11 @@ async def until(f,t):
     return False
 PK="com.grabix.app"; APP=PK+"/com.nodemax.app.WebActivity"
 def top(): return s("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity'")
-def has(t): return t in dump()
+def has(t):
+    for _ in range(5):          # the first look at a web page is often empty: Android builds its text only when asked
+        if t in dump(): return True
+        time.sleep(1.5)
+    return False
 async def main():
     os.makedirs("shots",exist_ok=True)
     await asyncio.start_server(client,"0.0.0.0",8080); await asyncio.start_server(target,"0.0.0.0",9000); await asyncio.start_server(bank,"0.0.0.0",8081)
