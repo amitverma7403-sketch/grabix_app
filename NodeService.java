@@ -55,7 +55,8 @@ public class NodeService extends Service {
     static volatile boolean netOk = true;         // last known real internet state
     static volatile boolean running = false;
 
-    private static final String CHANNEL = "node";
+    private static final String CHANNEL = "share";   // new id so the quiet setting takes effect
+    private static boolean foreground = false;       // the notice is already up: a nudge must not post it again
     private volatile boolean stopped = false;
     private Thread worker;
     private final Object kickLock = new Object();
@@ -80,13 +81,17 @@ public class NodeService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // Android requires startForeground() right after startForegroundService(), even if we then stop
-        try {
-            startAsForeground("Starting...");
-        } catch (Throwable e) {
-            MainActivity.note(this, "startForeground: " + e);
-            stopSelf();
-            return START_NOT_STICKY;
+        // Post the notice only when the service is being (re)started, not on every 5-minute nudge, or it keeps
+        // coming back after the person clears it. Android needs startForeground() only after startForegroundService().
+        if (!foreground) {
+            try {
+                startAsForeground("Running");
+                foreground = true;
+            } catch (Throwable e) {
+                MainActivity.note(this, "startForeground: " + e);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
         }
         SharedPreferences sp = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
         if (!sp.getBoolean("enabled", false)) {
@@ -137,6 +142,7 @@ public class NodeService extends Service {
     public void onDestroy() {
         stopped = true;
         running = false;
+        foreground = false;
         if (worker != null) {
             worker.interrupt();
         }
@@ -417,10 +423,7 @@ public class NodeService extends Service {
     }
 
     private void say(String s) {
-        if (!s.equals(status)) {
-            status = s;
-            updateNotification(s);
-        }
+        status = s;      // shown on the node screen; the quiet notice is not re-posted, so it stays cleared
     }
 
     /** Settings, questions and messages that arrive over the link. */
@@ -769,7 +772,9 @@ public class NodeService extends Service {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             if (nm != null) {
-                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Sharing status", NotificationManager.IMPORTANCE_LOW));
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "NodeMax", NotificationManager.IMPORTANCE_MIN);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
             }
             b = new Notification.Builder(this, CHANNEL);
         } else {
@@ -781,7 +786,7 @@ public class NodeService extends Service {
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setContentIntent(pi)
-                .setOngoing(true)
+                .setOngoing(Build.VERSION.SDK_INT < 33)   // Android 13+: let the person swipe it away
                 .setShowWhen(false)
                 .build();
     }

@@ -37,8 +37,10 @@ final class KeepAlive {
         }
         try {
             Intent i = new Intent(c, NodeService.class).setAction(NodeService.CHECK);
-            if (Build.VERSION.SDK_INT >= 26) {
-                c.startForegroundService(i);
+            if (NodeService.running) {
+                c.startService(i);              // already up: a plain nudge, so the notice is not posted again
+            } else if (Build.VERSION.SDK_INT >= 26) {
+                c.startForegroundService(i);    // bring it back after the phone killed it
             } else {
                 c.startService(i);
             }

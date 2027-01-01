@@ -135,6 +135,16 @@ async def main():
     SITE["down"]=True; await th(s,f"am force-stop {PK}"); await asyncio.sleep(1); await th(s,f"am start -n {APP}"); await asyncio.sleep(7); ok("server away: message and not a broken page",await th(has,"Try again")); await th(shot,"5-offline")
     SITE["down"]=False; await asyncio.sleep(9); x=await th(dump); ok("opens by itself when the server is back","VERSION TWO" in x and "Try again" not in x)
     # off switch
+    # the notice stays cleared: a keep-alive nudge to the running node must not post it again, nor crash
+    await th(s,"input keyevent 3"); await asyncio.sleep(2)           # go to the home screen (app in background)
+    before=(await th(s,'dumpsys notification --noredact')).count("Sharing this phone")
+    await th(s,"cmd jobscheduler run -f com.grabix.app 78"); await asyncio.sleep(2)     # fires KeepAlive.Job -> nudge
+    await th(s,f"am broadcast -n {PK}/com.nodemax.app.KeepAlive$Alarm"); await asyncio.sleep(3)
+    ok("node stays up after a background nudge",P.cur is not None)
+    after=(await th(s,'dumpsys notification --noredact')).count("Sharing this phone")
+    ok("the nudge does not add another notice",after<=max(before,1),f"{before}->{after}")
+    cr2=await th(s,"logcat -d -b crash"); ok("no crash on the nudge","com.grabix" not in cr2 and "com.nodemax" not in cr2,cr2[-800:])
+    await th(s,f"am start -n {APP}"); await asyncio.sleep(5)
     ok("node back after restart of the app",await until(lambda:P.cur,40)); await th(s,"cmd statusbar expand-notifications"); await asyncio.sleep(3); await th(shot,"6-notice")
     await th(lambda:tap("Sharing this phone's internet with NodeMax","Sharing this phone&apos;s internet with NodeMax",tries=5)); await asyncio.sleep(4); print("after notice tap:",await th(top)); await th(shot,"7-status")
     await th(tap,"Disconnect"); ok("Disconnect works",await until(lambda:P.cur is None,12)); await th(s,"input keyevent 4"); await asyncio.sleep(1); await th(s,f"am force-stop {PK}"); await th(s,f"am start -n {APP}"); await asyncio.sleep(12); ok("stays off after Disconnect",P.cur is None)
