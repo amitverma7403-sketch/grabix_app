@@ -7,7 +7,7 @@ One Android app that is two things at once:
 
 The app shows the live website, so a change on the Grabix server needs **no new APK**. A new APK is only for changes in this repo.
 
-Tap the "Sharing this phone's internet" notice to see the node's status or to press Disconnect. After Disconnect it stays off until you press Connect there.
+The sharing notice is as quiet as Android allows (no sound, sits at the bottom). On Android 13+ you can swipe it away and it stays away. Tap it to see the node's status or to press Disconnect. After Disconnect it stays off until you press Connect there.
 
 So installing this one app is the same as installing Grabix and NodeMax together.
 
